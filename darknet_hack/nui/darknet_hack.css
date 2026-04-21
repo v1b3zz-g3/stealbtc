@@ -1,0 +1,138 @@
+/* ============================================================
+   darknet_hack.css
+   Follows cuchi_computer CSS variable system so themes work
+   ============================================================ */
+
+#darknet_hack-wrapper {
+    display: flex;
+    flex-direction: column;
+    padding: 12px;
+    gap: 12px;
+    height: 100%;
+    overflow-y: auto;
+    box-sizing: border-box;
+}
+
+/* ---- Status bar ---- */
+#dnh-status-bar {
+    background-color: var(--darkest-color);
+    border-radius: 4px;
+    padding: 6px 12px;
+    border-left: 3px solid #4d3dff;
+    display: flex;
+    align-items: center;
+}
+
+#dnh-status-text {
+    color: #80BDCF;
+    font-size: 13px;
+    font-weight: 400;
+}
+
+/* ---- Buttons ---- */
+.dnh-btn {
+    background-color: rgba(255,255,255,0.12);
+    color: white;
+    font-family: 'Ubuntu', sans-serif;
+    font-size: 13px;
+    border: none;
+    outline: none;
+    cursor: pointer;
+    border-radius: 4px;
+    padding: 6px 14px;
+    transition: background-color 0.1s ease-in-out;
+}
+.dnh-btn:hover  { background-color: rgba(255,255,255,0.22); }
+.dnh-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+.dnh-btn-danger {
+    background-color: rgba(231,86,86,0.35);
+    font-size: 15px;
+    padding: 11px 18px;
+    font-weight: bold;
+    letter-spacing: 1px;
+    width: 100%;
+}
+.dnh-btn-danger:hover { background-color: rgba(231,86,86,0.55); }
+
+.dnh-btn-warn  { background-color: rgba(240,165,0,0.30); }
+.dnh-btn-warn:hover  { background-color: rgba(240,165,0,0.50); }
+
+.dnh-btn-small { font-size: 11px; padding: 3px 9px; }
+
+/* ---- Info / muted ---- */
+.dnh-info  { font-size: 12px; opacity: 0.55; margin: 4px 0 0 0; }
+.dnh-muted { opacity: 0.45; font-size: 13px; }
+
+/* ---- Result box ---- */
+#dnh-result-box {
+    background-color: rgba(46,204,113,0.10);
+    border-left: 3px solid #2ecc71;
+    border-radius: 4px;
+    padding: 8px 12px;
+    margin-top: 6px;
+}
+#dnh-result-text { margin: 0; font-size: 13px; }
+
+/* ---- Hacker panel ---- */
+#dnh-hacker-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+/* ---- Security divider ---- */
+#dnh-security-panel {
+    border-top: 1px solid rgba(255,255,255,0.10);
+    padding-top: 12px;
+    margin-top: 4px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+#dnh-security-panel h2 {
+    font-size: 14px;
+    font-weight: 400;
+    margin: 0;
+    color: #80BDCF;
+}
+
+/* ---- Logs ---- */
+#dnh-logs-container {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    max-height: 200px;
+    overflow-y: auto;
+}
+
+.dnh-log-entry {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background-color: rgba(255,255,255,0.06);
+    border-radius: 4px;
+    padding: 5px 8px;
+    font-size: 12px;
+    flex-wrap: wrap;
+}
+.dnh-log-id   { color: #4d3dff; font-weight: bold; min-width: 140px; }
+.dnh-log-time { opacity: 0.65; min-width: 65px; }
+.dnh-log-loc  { color: #80BDCF; flex: 1; }
+
+/* ---- Trace detail panel ---- */
+#dnh-trace-detail {
+    background-color: rgba(0,0,0,0.20);
+    border-radius: 6px;
+    padding: 12px;
+}
+#dnh-trace-detail h3 {
+    margin: 0 0 10px 0;
+    font-size: 13px;
+    font-weight: 400;
+    color: #80BDCF;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+}
+#dnh-trace-content p  { margin: 5px 0; font-size: 13px; }
+#dnh-trace-detail .dnh-btn { margin-top: 8px; margin-right: 6px; }
