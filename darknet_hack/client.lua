@@ -59,7 +59,7 @@ end)
 -- ----------------------------------------------------------------
 -- NUI Callback: Player finished the in-app progress bar → execute hack
 -- ----------------------------------------------------------------
-RegisterNUICallback("darknet_hack:startHack", function(data, cb)
+RegisterNUICallback("darknet_hack_startHack", function(data, cb)
     local playerData = QBCore.Functions.GetPlayerData()
 
     -- Item check server-side is authoritative, but do a quick client check
