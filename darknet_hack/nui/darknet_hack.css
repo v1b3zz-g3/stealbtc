@@ -1,12 +1,11 @@
 /* ============================================================
-   darknet_hack.css
-   Follows cuchi_computer CSS variable system so themes work
+   darknet_hack.css  —  follows cuchi_computer CSS variable system
    ============================================================ */
 
 #darknet_hack-wrapper {
     display: flex;
     flex-direction: column;
-    padding: 12px;
+    padding: 14px;
     gap: 12px;
     height: 100%;
     overflow-y: auto;
@@ -17,16 +16,109 @@
 #dnh-status-bar {
     background-color: var(--darkest-color);
     border-radius: 4px;
-    padding: 6px 12px;
+    padding: 7px 12px;
     border-left: 3px solid #4d3dff;
-    display: flex;
-    align-items: center;
 }
-
 #dnh-status-text {
     color: #80BDCF;
     font-size: 13px;
     font-weight: 400;
+}
+
+/* ---- Step instructions ---- */
+#dnh-instructions {
+    background-color: rgba(255,255,255,0.04);
+    border-radius: 6px;
+    padding: 10px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+.dnh-step {
+    margin: 0;
+    font-size: 13px;
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+}
+.dnh-step-num {
+    background-color: #4d3dff;
+    color: white;
+    border-radius: 50%;
+    width: 18px;
+    height: 18px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11px;
+    font-weight: bold;
+    flex-shrink: 0;
+}
+.dnh-step code {
+    background-color: rgba(255,255,255,0.1);
+    border-radius: 3px;
+    padding: 1px 5px;
+    font-family: monospace;
+    font-size: 12px;
+    color: #80BDCF;
+}
+kbd {
+    background-color: rgba(255,255,255,0.15);
+    border-radius: 3px;
+    padding: 1px 5px;
+    font-family: monospace;
+    font-size: 12px;
+}
+
+/* ---- Progress bar ---- */
+#dnh-progress-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+#dnh-progress-label {
+    margin: 0;
+    font-size: 13px;
+}
+#dnh-progress-track {
+    width: 100%;
+    height: 10px;
+    background-color: rgba(255,255,255,0.08);
+    border-radius: 8px;
+    overflow: hidden;
+}
+#dnh-progress-bar {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, #4d3dff, #80BDCF);
+    border-radius: 8px;
+    transition: width 0.05s linear;
+}
+
+/* ---- Node list ---- */
+#dnh-node-list {
+    background-color: rgba(0,0,0,0.15);
+    border-radius: 6px;
+    padding: 10px 12px;
+}
+.dnh-section-title {
+    margin: 0 0 8px 0;
+    font-size: 12px;
+    letter-spacing: 1px;
+    opacity: 0.6;
+    text-transform: uppercase;
+}
+.dnh-node-row {
+    margin: 4px 0;
+    font-size: 13px;
+}
+.dnh-node-id {
+    color: #4d3dff;
+    font-weight: bold;
+    font-family: monospace;
+}
+.dnh-node-btc {
+    color: #2ecc71;
 }
 
 /* ---- Buttons ---- */
@@ -42,26 +134,14 @@
     padding: 6px 14px;
     transition: background-color 0.1s ease-in-out;
 }
-.dnh-btn:hover  { background-color: rgba(255,255,255,0.22); }
-.dnh-btn:disabled { opacity: 0.4; cursor: not-allowed; }
-
-.dnh-btn-danger {
-    background-color: rgba(231,86,86,0.35);
-    font-size: 15px;
-    padding: 11px 18px;
-    font-weight: bold;
-    letter-spacing: 1px;
-    width: 100%;
-}
-.dnh-btn-danger:hover { background-color: rgba(231,86,86,0.55); }
-
-.dnh-btn-warn  { background-color: rgba(240,165,0,0.30); }
-.dnh-btn-warn:hover  { background-color: rgba(240,165,0,0.50); }
-
-.dnh-btn-small { font-size: 11px; padding: 3px 9px; }
+.dnh-btn:hover     { background-color: rgba(255,255,255,0.22); }
+.dnh-btn:disabled  { opacity: 0.4; cursor: not-allowed; }
+.dnh-btn-warn      { background-color: rgba(240,165,0,0.30); }
+.dnh-btn-warn:hover{ background-color: rgba(240,165,0,0.50); }
+.dnh-btn-small     { font-size: 11px; padding: 3px 9px; }
 
 /* ---- Info / muted ---- */
-.dnh-info  { font-size: 12px; opacity: 0.55; margin: 4px 0 0 0; }
+.dnh-info  { font-size: 12px; opacity: 0.55; margin: 2px 0 0 0; }
 .dnh-muted { opacity: 0.45; font-size: 13px; }
 
 /* ---- Result box ---- */
@@ -70,7 +150,6 @@
     border-left: 3px solid #2ecc71;
     border-radius: 4px;
     padding: 8px 12px;
-    margin-top: 6px;
 }
 #dnh-result-text { margin: 0; font-size: 13px; }
 
@@ -78,17 +157,20 @@
 #dnh-hacker-panel {
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 10px;
 }
 
 /* ---- Security divider ---- */
-#dnh-security-panel {
+.dnh-divider {
+    border: none;
     border-top: 1px solid rgba(255,255,255,0.10);
-    padding-top: 12px;
-    margin-top: 4px;
+    margin: 4px 0;
+}
+#dnh-security-panel {
     display: flex;
     flex-direction: column;
     gap: 8px;
+    padding-top: 4px;
 }
 #dnh-security-panel h2 {
     font-size: 14px;
@@ -102,10 +184,9 @@
     display: flex;
     flex-direction: column;
     gap: 5px;
-    max-height: 200px;
+    max-height: 180px;
     overflow-y: auto;
 }
-
 .dnh-log-entry {
     display: flex;
     align-items: center;
@@ -120,7 +201,7 @@
 .dnh-log-time { opacity: 0.65; min-width: 65px; }
 .dnh-log-loc  { color: #80BDCF; flex: 1; }
 
-/* ---- Trace detail panel ---- */
+/* ---- Trace detail ---- */
 #dnh-trace-detail {
     background-color: rgba(0,0,0,0.20);
     border-radius: 6px;

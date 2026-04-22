@@ -1,11 +1,10 @@
 -- ============================================================
 -- darknet_hack / server.lua
--- All crypto read/write happens here. Never trust the client.
 -- ============================================================
 
-local QBCore        = exports["qb-core"]:GetCoreObject()
-local AttackLogs    = {}          -- in-memory log table
-local PlayerCooldowns = {}        -- [citizenid] = os.time() of last successful hack
+local QBCore          = exports["qb-core"]:GetCoreObject()
+local AttackLogs      = {}
+local PlayerCooldowns = {}
 
 math.randomseed(os.time())
 
@@ -17,41 +16,25 @@ local function GenerateAttackId()
     return string.format("ATK-%d-%d", os.time(), math.random(1000, 9999))
 end
 
--- Read the "crypto" field from players.money JSON column
 local function GetPlayerCrypto(citizenid, cb)
     MySQL.query("SELECT money FROM players WHERE citizenid = ?", { citizenid }, function(result)
-        if not result or not result[1] then
-            cb(nil, nil)
-            return
-        end
+        if not result or not result[1] then cb(nil, nil) return end
         local ok, moneyData = pcall(json.decode, result[1].money)
-        if not ok or type(moneyData) ~= "table" then
-            cb(nil, nil)
-            return
-        end
+        if not ok or type(moneyData) ~= "table" then cb(nil, nil) return end
         cb(moneyData.crypto or 0.0, moneyData)
     end)
 end
 
--- Write updated crypto back, preserving cash/bank etc.
 local function SetPlayerCrypto(citizenid, newValue, cb)
     MySQL.query("SELECT money FROM players WHERE citizenid = ?", { citizenid }, function(result)
-        if not result or not result[1] then
-            if cb then cb(false) end
-            return
-        end
+        if not result or not result[1] then if cb then cb(false) end return end
         local ok, moneyData = pcall(json.decode, result[1].money)
-        if not ok or type(moneyData) ~= "table" then
-            if cb then cb(false) end
-            return
-        end
-        moneyData.crypto = math.max(0.0, newValue)   -- never go negative
+        if not ok or type(moneyData) ~= "table" then if cb then cb(false) end return end
+        moneyData.crypto = math.max(0.0, newValue)
         MySQL.update(
             "UPDATE players SET money = ? WHERE citizenid = ?",
             { json.encode(moneyData), citizenid },
-            function(rows)
-                if cb then cb(rows > 0) end
-            end
+            function(rows) if cb then cb(rows > 0) end end
         )
     end)
 end
@@ -63,14 +46,25 @@ local function LogAttack(entry)
     end
 end
 
--- Pick a random online player that is not the attacker
-local function PickRandomTarget(attackerCitizenId)
+local function PickTarget(attackerCitizenId, nodeId)
     local players = QBCore.Functions.GetPlayers()
     local valid   = {}
     for _, src in ipairs(players) do
         local p = QBCore.Functions.GetPlayer(src)
         if p and p.PlayerData.citizenid ~= attackerCitizenId then
-            table.insert(valid, p)
+            -- If a specific nodeId was requested, match by citizenid prefix
+            if not nodeId or nodeId == "" or p.PlayerData.citizenid:sub(1, #nodeId) == nodeId or p.PlayerData.citizenid == nodeId then
+                table.insert(valid, p)
+            end
+        end
+    end
+    -- Fallback: if nodeId didn't match anyone specifically, pick any valid target
+    if #valid == 0 and nodeId and nodeId ~= "" then
+        for _, src in ipairs(players) do
+            local p = QBCore.Functions.GetPlayer(src)
+            if p and p.PlayerData.citizenid ~= attackerCitizenId then
+                table.insert(valid, p)
+            end
         end
     end
     if #valid == 0 then return nil end
@@ -78,7 +72,55 @@ local function PickRandomTarget(attackerCitizenId)
 end
 
 -- ----------------------------------------------------------------
--- Server Event: Execute hack (triggered after progress bar)
+-- Callback: dnhscan — return sanitized list of online players + crypto
+-- (only shows crypto amount, not identity)
+-- ----------------------------------------------------------------
+QBCore.Functions.CreateCallback("darknet_hack:getTargetList", function(source, cb)
+    local attacker = QBCore.Functions.GetPlayer(source)
+    if not attacker then cb({}) return end
+
+    local attackerCitizenId = attacker.PlayerData.citizenid
+    local players = QBCore.Functions.GetPlayers()
+    local nodes   = {}
+    local pending = 0
+
+    for _, src in ipairs(players) do
+        local p = QBCore.Functions.GetPlayer(src)
+        if p and p.PlayerData.citizenid ~= attackerCitizenId then
+            pending = pending + 1
+            local cid = p.PlayerData.citizenid
+            GetPlayerCrypto(cid, function(crypto)
+                if crypto and crypto >= Config.DarknetHack.MinTargetCrypto then
+                    -- Show a masked node ID (first 6 chars of citizenid + random hex)
+                    table.insert(nodes, {
+                        id     = string.upper(cid:sub(1, 6)) .. string.format("%04X", math.random(0, 65535)),
+                        crypto = crypto,
+                        _cid   = cid  -- kept server-side only — NOT sent to client
+                    })
+                end
+                pending = pending - 1
+            end)
+        end
+    end
+
+    -- Wait for all DB queries then respond
+    CreateThread(function()
+        local waited = 0
+        while pending > 0 and waited < 50 do
+            Wait(100)
+            waited = waited + 1
+        end
+        -- Strip internal _cid before sending to client
+        local safe = {}
+        for _, n in ipairs(nodes) do
+            table.insert(safe, { id = n.id, crypto = n.crypto })
+        end
+        cb(safe)
+    end)
+end)
+
+-- ----------------------------------------------------------------
+-- Server Event: Execute hack (triggered after progress bar completes)
 -- ----------------------------------------------------------------
 RegisterNetEvent("darknet_hack:executeHack", function(coordsTable)
     local src    = source
@@ -87,7 +129,7 @@ RegisterNetEvent("darknet_hack:executeHack", function(coordsTable)
 
     local attackerCitizenId = player.PlayerData.citizenid
 
-    -- 1. Validate required item server-side
+    -- 1. Item check (authoritative server-side)
     local hasItem = player.Functions.GetItemByName(Config.DarknetHack.RequiredItem)
     if not hasItem then
         TriggerClientEvent("darknet_hack:hackResult", src, false, nil, "no_item")
@@ -102,8 +144,8 @@ RegisterNetEvent("darknet_hack:executeHack", function(coordsTable)
         return
     end
 
-    -- 3. Pick a target
-    local target = PickRandomTarget(attackerCitizenId)
+    -- 3. Pick target (nodeId from coordsTable is a masked string, just pick random valid target)
+    local target = PickTarget(attackerCitizenId, coordsTable and coordsTable.nodeId or nil)
     if not target then
         TriggerClientEvent("darknet_hack:hackResult", src, false, nil, "no_targets")
         return
@@ -111,7 +153,7 @@ RegisterNetEvent("darknet_hack:executeHack", function(coordsTable)
 
     local targetCitizenId = target.PlayerData.citizenid
 
-    -- 4. Read target crypto from DB
+    -- 4. Read target crypto
     GetPlayerCrypto(targetCitizenId, function(targetCrypto)
         if not targetCrypto then
             TriggerClientEvent("darknet_hack:hackResult", src, false, nil, "server_error")
@@ -123,22 +165,21 @@ RegisterNetEvent("darknet_hack:executeHack", function(coordsTable)
             return
         end
 
-        -- 5. Calculate steal amount (random % between min and max)
-        local pct         = Config.DarknetHack.StealPercentMin +
-                            math.random() * (Config.DarknetHack.StealPercentMax - Config.DarknetHack.StealPercentMin)
-        local stealAmount = math.floor(targetCrypto * pct * 10000) / 10000  -- 4 decimal precision
+        -- 5. Calculate steal amount
+        local pct         = Config.DarknetHack.StealPercentMin
+                          + math.random() * (Config.DarknetHack.StealPercentMax - Config.DarknetHack.StealPercentMin)
+        local stealAmount = math.floor(targetCrypto * pct * 10000) / 10000
 
-        -- 6. Deduct from target in DB
+        -- 6. Deduct from target
         SetPlayerCrypto(targetCitizenId, targetCrypto - stealAmount, function(targetOk)
             if not targetOk then
                 TriggerClientEvent("darknet_hack:hackResult", src, false, nil, "server_error")
                 return
             end
 
-            -- 7. Credit attacker in DB
+            -- 7. Credit attacker
             GetPlayerCrypto(attackerCitizenId, function(attackerCrypto)
                 if not attackerCrypto then
-                    -- Best-effort rollback target
                     SetPlayerCrypto(targetCitizenId, targetCrypto)
                     TriggerClientEvent("darknet_hack:hackResult", src, false, nil, "server_error")
                     return
@@ -151,16 +192,16 @@ RegisterNetEvent("darknet_hack:executeHack", function(coordsTable)
                         return
                     end
 
-                    -- 8. Sync QBCore in-memory wallet so /wallet reflects instantly
+                    -- 8. Sync QBCore in-memory wallet
                     player.Functions.SetMoney("crypto", attackerCrypto + stealAmount)
                     target.Functions.SetMoney("crypto", targetCrypto - stealAmount)
 
                     -- 9. Set cooldown
                     PlayerCooldowns[attackerCitizenId] = os.time()
 
-                    -- 10. Build attack log
+                    -- 10. Log attack
                     local attackId  = GenerateAttackId()
-                    local attackLog = {
+                    LogAttack({
                         attackId  = attackId,
                         citizenid = attackerCitizenId,
                         source    = src,
@@ -168,16 +209,15 @@ RegisterNetEvent("darknet_hack:executeHack", function(coordsTable)
                         timestamp = os.time(),
                         target    = targetCitizenId,
                         amount    = stealAmount,
-                    }
-                    LogAttack(attackLog)
+                    })
 
                     -- 11. Notify attacker
                     TriggerClientEvent("darknet_hack:hackResult", src, true, stealAmount, nil)
 
-                    -- 12. Alert security job players
+                    -- 12. Alert security
                     if Config.DarknetHack.NotifySecurity then
-                        local radius    = Config.DarknetHack.FirstTraceRadius
-                        local approxCoords = {
+                        local radius = Config.DarknetHack.FirstTraceRadius
+                        local approx = {
                             x = coordsTable.x + (math.random() * 2 - 1) * radius,
                             y = coordsTable.y + (math.random() * 2 - 1) * radius,
                         }
@@ -185,7 +225,7 @@ RegisterNetEvent("darknet_hack:executeHack", function(coordsTable)
                             local secPlayer = QBCore.Functions.GetPlayer(secSrc)
                             if secPlayer and secPlayer.PlayerData.job
                                and secPlayer.PlayerData.job.name == Config.DarknetHack.SecurityJob then
-                                TriggerClientEvent("darknet_hack:securityAlert", secSrc, approxCoords)
+                                TriggerClientEvent("darknet_hack:securityAlert", secSrc, approx)
                             end
                         end
                     end
@@ -230,8 +270,6 @@ end)
 
 -- ----------------------------------------------------------------
 -- Callback: Security traces a specific attack
--- data.deep = true  → returns exact coords + attacker identity
--- data.deep = false → returns approximate coords only
 -- ----------------------------------------------------------------
 QBCore.Functions.CreateCallback("darknet_hack:traceAttack", function(source, cb, attackId, deep)
     local player = QBCore.Functions.GetPlayer(source)
@@ -244,10 +282,7 @@ QBCore.Functions.CreateCallback("darknet_hack:traceAttack", function(source, cb,
 
     local found = nil
     for _, log in ipairs(AttackLogs) do
-        if log.attackId == attackId then
-            found = log
-            break
-        end
+        if log.attackId == attackId then found = log break end
     end
 
     if not found then
@@ -268,17 +303,15 @@ QBCore.Functions.CreateCallback("darknet_hack:traceAttack", function(source, cb,
             amount    = found.amount,
         })
     else
-        local r    = Config.DarknetHack.FirstTraceRadius
-        local offX = (math.random() * 2 - 1) * r
-        local offY = (math.random() * 2 - 1) * r
+        local r = Config.DarknetHack.FirstTraceRadius
         cb({
             success      = true,
             deep         = false,
             attackId     = found.attackId,
             timestamp    = found.timestamp,
             approxCoords = {
-                x = found.coords.x + offX,
-                y = found.coords.y + offY,
+                x = found.coords.x + (math.random() * 2 - 1) * r,
+                y = found.coords.y + (math.random() * 2 - 1) * r,
             },
         })
     end
